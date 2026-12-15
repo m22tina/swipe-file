@@ -13,7 +13,14 @@ export async function POST(req: Request) {
   const run = newRun("manual");
   await saveRun(run);
   if (process.env.NETLIFY) {
-    await triggerBackground(process.env.URL ?? new URL(req.url).origin, run.id);
+    try {
+      await triggerBackground(process.env.URL ?? new URL(req.url).origin, run.id);
+    } catch (err) {
+      // Record the failure so the run does not sit at "running" and block the next try.
+      const message = err instanceof Error ? err.message : String(err);
+      await saveRun({ ...run, status: "failed", finishedAt: new Date().toISOString(), errors: [message] });
+      return NextResponse.json({ error: message }, { status: 502 });
+    }
   } else {
     // Local development has no background functions, so run it in this process.
     void runCollection(run.id);
