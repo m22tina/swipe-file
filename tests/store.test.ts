@@ -161,3 +161,16 @@ describe("import mode (cards written by a scheduled Claude task)", () => {
     process.env = saved;
   });
 });
+
+describe("writer mode", () => {
+  it("prefers the import key over an injected Claude key", async () => {
+    const { writerMode } = await import("@/lib/env");
+    const saved = { ...process.env };
+    process.env.ANTHROPIC_API_KEY = "injected-by-gateway";
+    process.env.IMPORT_KEY = "k".repeat(30);
+    expect(writerMode()).toBe("import");
+    delete process.env.IMPORT_KEY;
+    expect(writerMode()).toBe("api");
+    process.env = saved;
+  });
+});

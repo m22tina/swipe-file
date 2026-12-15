@@ -24,8 +24,10 @@ export type SetupCheck = { key: string; label: string; ok: boolean; required: bo
  */
 export function writerMode(): "api" | "import" | "none" {
   const e = env();
-  if (e.anthropicKey) return "api";
+  // An import key wins. Netlify's AI Gateway can inject its own ANTHROPIC_API_KEY,
+  // which would otherwise switch the app to paid calls the owner did not choose.
   if (e.importKey.length >= 24) return "import";
+  if (e.anthropicKey) return "api";
   return "none";
 }
 
