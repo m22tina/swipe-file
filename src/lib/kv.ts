@@ -67,9 +67,17 @@ async function timed<T>(label: string, op: Promise<T>, ms = 8000): Promise<T> {
   }
 }
 
+/**
+ * Opens the store afresh for every call. Netlify gives each request a
+ * short-lived Blobs token, so a store object kept between requests fails with
+ * "Token expired" once the function instance has been warm for a while.
+ */
 class BlobKV implements KV {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  constructor(private store: any, private name: string) {}
+  constructor(private open: () => any, private name: string) {}
+  private get store() {
+    return this.open();
+  }
   async get<T>(key: string): Promise<T | null> {
     return ((await timed(`get ${this.name}/${key}`, this.store.get(key, { type: "json" }))) as T | null) ?? null;
   }
@@ -112,7 +120,7 @@ export function kv(storeName: string): Promise<KV> {
               throw err;
             }
           };
-          return new BlobKV(getStore({ name: storeName, consistency: "strong", fetch: blobFetch }), storeName);
+          return new BlobKV(() => getStore({ name: storeName, consistency: "strong", fetch: blobFetch }), storeName);
         }
         return new FileKV(storeName);
       })(),
