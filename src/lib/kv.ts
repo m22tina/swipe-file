@@ -51,21 +51,37 @@ class FileKV implements KV {
   }
 }
 
+/** Fails loudly instead of letting a stuck storage call hang the page until Netlify's 30-second limit. */
+async function timed<T>(label: string, op: Promise<T>, ms = 8000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Netlify Blobs ${label} took longer than ${ms / 1000}s`)), ms);
+  });
+  try {
+    return await Promise.race([op, timeout]);
+  } catch (err) {
+    console.error(`[swipe-file] ${label} failed:`, err);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 class BlobKV implements KV {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  constructor(private store: any) {}
+  constructor(private store: any, private name: string) {}
   async get<T>(key: string): Promise<T | null> {
-    return ((await this.store.get(key, { type: "json" })) as T | null) ?? null;
+    return ((await timed(`get ${this.name}/${key}`, this.store.get(key, { type: "json" }))) as T | null) ?? null;
   }
   async set<T>(key: string, value: T): Promise<void> {
-    await this.store.setJSON(key, value);
+    await timed(`set ${this.name}/${key}`, this.store.setJSON(key, value));
   }
   async delete(key: string): Promise<void> {
-    await this.store.delete(key);
+    await timed(`delete ${this.name}/${key}`, this.store.delete(key));
   }
   async list(prefix = ""): Promise<string[]> {
-    const { blobs } = await this.store.list({ prefix });
-    return blobs.map((b: { key: string }) => b.key);
+    const { blobs } = await timed(`list ${this.name}`, this.store.list({ prefix }) as Promise<{ blobs: { key: string }[] }>);
+    return blobs.map((b) => b.key);
   }
 }
 
@@ -82,7 +98,21 @@ export function kv(storeName: string): Promise<KV> {
       (async () => {
         if (onNetlify() && !process.env.SWIPE_FORCE_FILE_STORE) {
           const { getStore } = await import("@netlify/blobs");
-          return new BlobKV(getStore({ name: storeName, consistency: "strong" }));
+          // Next.js wraps the global fetch for its own caching, and Blobs requests
+          // made through that wrapper can stall. Give Blobs the plain fetch.
+          const g = globalThis as unknown as { _nextOriginalFetch?: typeof fetch };
+          const plainFetch = g._nextOriginalFetch ?? fetch;
+          const blobFetch: typeof fetch = async (input, init) => {
+            const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+            const t = Date.now();
+            try {
+              return await plainFetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(7000) });
+            } catch (err) {
+              console.error(`[swipe-file] blobs ${url.host} failed after ${Date.now() - t}ms`, err);
+              throw err;
+            }
+          };
+          return new BlobKV(getStore({ name: storeName, consistency: "strong", fetch: blobFetch }), storeName);
         }
         return new FileKV(storeName);
       })(),
