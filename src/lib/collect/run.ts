@@ -169,8 +169,10 @@ export async function triggerBackground(siteUrl: string, runId: string) {
     method: "POST",
     headers: { "content-type": "application/json", "x-swipe-key": internalKey() },
     body: JSON.stringify({ runId }),
+    // A redirect means something (such as the login check) stood in the way.
+    redirect: "manual",
   });
-  if (!res.ok && res.status !== 202) throw new Error(`Could not start the collector (HTTP ${res.status})`);
+  if (res.status !== 200 && res.status !== 202) throw new Error(`Could not start the collector (HTTP ${res.status})`);
 }
 
 /**
