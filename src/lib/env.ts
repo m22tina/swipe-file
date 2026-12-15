@@ -42,6 +42,9 @@ export function setupChecks(): SetupCheck[] {
       ok: mode !== "none",
       required: true,
     },
+    ...(e.importKey && e.importKey.length < 24
+      ? [{ key: "IMPORT_KEY", label: "Import key is too short: use at least 24 characters", ok: false, required: true }]
+      : []),
     {
       key: "MONTHLY_CLAUDE_BUDGET_USD",
       label: "Monthly Claude budget (only when using a Claude API key)",
