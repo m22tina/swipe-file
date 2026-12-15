@@ -98,8 +98,12 @@ export function kv(storeName: string): Promise<KV> {
       (async () => {
         if (onNetlify() && !process.env.SWIPE_FORCE_FILE_STORE) {
           const { getStore } = await import("@netlify/blobs");
-          console.log(`[swipe-file] opening Blobs store ${storeName}`);
-          return new BlobKV(getStore({ name: storeName, consistency: "strong" }), storeName);
+          // Next.js wraps the global fetch for its own caching, and Blobs requests
+          // made through that wrapper can stall. Give Blobs the plain fetch.
+          const g = globalThis as unknown as { _nextOriginalFetch?: typeof fetch };
+          const plainFetch = g._nextOriginalFetch ?? fetch;
+          const blobFetch: typeof fetch = (input, init) => plainFetch(input, { ...init, cache: "no-store" });
+          return new BlobKV(getStore({ name: storeName, consistency: "strong", fetch: blobFetch }), storeName);
         }
         return new FileKV(storeName);
       })(),
