@@ -36,3 +36,53 @@ describe("store", () => {
     expect((await getSpend("2026-12")).usd).toBeCloseTo(0.75);
   });
 });
+
+describe("Friday digest", () => {
+  it("lists recent saved cards and To analyse, with every field escaped", async () => {
+    const { saveCard, setWeek } = await import("@/lib/store");
+    const { buildDigest } = await import("@/lib/digest");
+    const base = {
+      url: "https://example.com/a",
+      sourceName: "Example <News>",
+      sourceType: "Company" as const,
+      official: true,
+      discipline: "AI" as const,
+      publishedAt: new Date().toISOString(),
+      imageUrl: null,
+      whyItMatters: "It changes how teams buy media.",
+      talkingPoint: "Ask your agency about it.",
+      contentType: "product update" as const,
+      rank: 1,
+      weekKey: "2026-W51",
+      createdAt: new Date().toISOString(),
+    };
+    await saveCard({ ...base, id: "s1", title: "One", takeaway: "Saved <script>alert(1)</script> card" });
+    await saveCard({ ...base, id: "a1", title: "Two", takeaway: "Card to analyse", url: "javascript:alert(1)" });
+    await setWeek("2026-W51", ["s1", "a1"]);
+    await setTriage("s1", "saved");
+    await setTriage("a1", "analyse");
+    const d = await buildDigest(Date.now(), "https://my-copy.netlify.app");
+    expect(d.saved).toBe(1);
+    expect(d.analyse).toBe(1);
+    expect(d.html).not.toContain("<script>");
+    expect(d.html).toContain("&lt;script&gt;");
+    expect(d.html).not.toContain("javascript:");
+    expect(d.subject).toContain("1 saved, 1 to analyse");
+  });
+
+  it("does not send when the digest is not set up", async () => {
+    const { runScheduledDigest } = await import("@/lib/digest");
+    expect(await runScheduledDigest()).toBe("Digest not set up");
+  });
+});
+
+describe("settings validation", () => {
+  it("rejects webhooks that are not https and accepts a valid appearance", async () => {
+    const { SettingsPatch } = await import("@/lib/schemas");
+    expect(SettingsPatch.safeParse({ webhooks: [{ id: "a", name: "Z", url: "http://x.com" }] }).success).toBe(false);
+    expect(SettingsPatch.safeParse({ webhooks: [{ id: "a", name: "Z", url: "https://x.com/h" }] }).success).toBe(true);
+    const { STYLE_PRESETS } = await import("@/lib/appearance");
+    expect(SettingsPatch.safeParse({ appearance: STYLE_PRESETS.editorial.defaults }).success).toBe(true);
+    expect(SettingsPatch.safeParse({ appearance: { ...STYLE_PRESETS.editorial.defaults, accent: "red" } }).success).toBe(false);
+  });
+});
