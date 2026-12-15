@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { COLLECTION } from "../../config/settings";
 import { internalKey } from "../auth";
+import { writerMode } from "../env";
 import { kv } from "../kv";
 import {
   getCards,
@@ -20,7 +21,7 @@ import { dedupe, normaliseUrl, type Candidate } from "./dedupe";
 import { articleLinks, discoverFeed, extractArticle, fetchText, looksLikeFeed, parseFeed } from "./fetch";
 import { rankCards, type RankInput } from "./rank";
 import { BudgetExceededError } from "./spend";
-import { writeBatch, type WrittenCard } from "./write";
+import { cardProblems, writeBatch, type WrittenCard } from "./write";
 
 const ITEMS_PER_SOURCE = 8;
 const MAX_CANDIDATES = 90;
@@ -217,6 +218,15 @@ export async function runCollection(
         .sort((a, b) => Number(b.official) - Number(a.official) || Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""))
         .slice(0, MAX_CANDIDATES);
       state = { runId, weekKey: run.weekKey, pending: unique, written: [] };
+
+      if (writerMode() !== "api") {
+        // No Claude key: leave the articles for the scheduled Claude task to write up.
+        await saveCandidates({ weekKey: run.weekKey, runId, collectedAt: new Date().toISOString(), candidates: unique });
+        run.status = "awaiting-cards";
+        run.finishedAt = new Date().toISOString();
+        await saveRun(run);
+        return "done";
+      }
       await saveState(state);
       await saveRun(run);
     }
@@ -260,6 +270,71 @@ export async function runCollection(
   await saveRun(run);
   await clearState(runId);
   return "done";
+}
+
+// ---------- import mode: cards written by a scheduled Claude task ----------
+
+export type CandidateSet = { weekKey: string; runId: string; collectedAt: string; candidates: Candidate[] };
+
+const IMPORT_TEXT_CHARS = 2500;
+
+async function saveCandidates(set: CandidateSet) {
+  await (await kv("candidates")).set("latest", set);
+}
+
+export async function latestCandidates(): Promise<CandidateSet | null> {
+  return (await kv("candidates")).get<CandidateSet>("latest");
+}
+
+/** What the Claude task reads: the week's articles, shortened, plus the rules. */
+export async function importBrief() {
+  const set = await latestCandidates();
+  const settings = await getSettings();
+  return {
+    weekKey: set?.weekKey ?? null,
+    collectedAt: set?.collectedAt ?? null,
+    disciplines: settings.disciplines,
+    maxCards: COLLECTION.maxCards,
+    articles: (set?.candidates ?? []).map((c) => ({
+      id: c.id,
+      source: c.sourceName,
+      sourceType: c.sourceType,
+      official: c.official,
+      likelyDisciplines: c.disciplines,
+      title: c.title,
+      url: c.url,
+      publishedAt: c.publishedAt,
+      text: c.text.slice(0, IMPORT_TEXT_CHARS),
+    })),
+  };
+}
+
+export type ImportResult = { weekKey: string; received: number; cardsMade: number; rejected: string[] };
+
+/** Checks, ranks and delivers cards written outside the app. */
+export async function importCards(cards: WrittenCard[]): Promise<ImportResult> {
+  const set = await latestCandidates();
+  if (!set) throw new Error("No articles have been collected yet. Run a collection first.");
+  const byId = new Map(set.candidates.map((c) => [c.id, c]));
+  const rejected: string[] = [];
+  const written: RunState["written"] = [];
+  for (const c of cards) {
+    const candidate = byId.get(c.id);
+    if (!candidate) {
+      rejected.push(`${c.id}: not one of this week's articles`);
+      continue;
+    }
+    const problems = cardProblems(c);
+    if (problems.length) rejected.push(`${c.id}: ${problems.join("; ")}`);
+    else if (c.keep) written.push({ ...c, candidate });
+  }
+  const run = (await getRun(set.runId)) ?? { ...newRun("schedule"), id: set.runId, weekKey: set.weekKey };
+  await deliver(run, { runId: set.runId, weekKey: set.weekKey, pending: [], written }, (await getSettings()).disciplines);
+  run.status = "done";
+  run.errors.push(...rejected.map((r) => `Rejected ${r}`));
+  run.finishedAt = new Date().toISOString();
+  await saveRun(run);
+  return { weekKey: set.weekKey, received: cards.length, cardsMade: run.cardsMade, rejected };
 }
 
 /** Ranks and saves the cards, keeping anything already triaged this week. */

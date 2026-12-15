@@ -8,6 +8,7 @@ export function env() {
     password: process.env.APP_PASSWORD ?? "",
     monthlyBudgetUsd: Number.isFinite(budget) && budget > 0 ? budget : 0,
     model: process.env.CLAUDE_MODEL || DEFAULT_MODEL,
+    importKey: process.env.IMPORT_KEY ?? "",
     resendKey: process.env.RESEND_API_KEY ?? "",
     digestTo: process.env.DIGEST_TO_EMAIL ?? "",
     digestFrom: process.env.DIGEST_FROM_EMAIL || "The Swipe File <onboarding@resend.dev>",
@@ -16,12 +17,35 @@ export function env() {
 
 export type SetupCheck = { key: string; label: string; ok: boolean; required: boolean };
 
+/**
+ * Who writes the cards. "api" calls the Claude API from the app (paid per use).
+ * "import" means a scheduled Claude task on the owner's own plan writes them
+ * and sends them in through /api/import, so the app needs no Claude key.
+ */
+export function writerMode(): "api" | "import" | "none" {
+  const e = env();
+  if (e.anthropicKey) return "api";
+  if (e.importKey.length >= 24) return "import";
+  return "none";
+}
+
 export function setupChecks(): SetupCheck[] {
   const e = env();
+  const mode = writerMode();
   return [
-    { key: "ANTHROPIC_API_KEY", label: "Claude API key", ok: Boolean(e.anthropicKey), required: true },
     { key: "APP_PASSWORD", label: "App password", ok: e.password.length >= 8, required: true },
-    { key: "MONTHLY_CLAUDE_BUDGET_USD", label: "Monthly Claude budget", ok: e.monthlyBudgetUsd > 0, required: true },
+    {
+      key: "ANTHROPIC_API_KEY or IMPORT_KEY",
+      label: "Card writer: a Claude API key, or an import key (at least 24 characters) for a scheduled Claude task",
+      ok: mode !== "none",
+      required: true,
+    },
+    {
+      key: "MONTHLY_CLAUDE_BUDGET_USD",
+      label: "Monthly Claude budget (only when using a Claude API key)",
+      ok: mode !== "api" || e.monthlyBudgetUsd > 0,
+      required: mode === "api",
+    },
     { key: "RESEND_API_KEY", label: "Resend key (only for the Friday digest)", ok: Boolean(e.resendKey), required: false },
     { key: "DIGEST_TO_EMAIL", label: "Digest email address (only for the Friday digest)", ok: Boolean(e.digestTo), required: false },
   ];

@@ -6,7 +6,15 @@ import type { RunLog } from "@/lib/types";
 import RunNow from "./RunControls";
 
 /** Shown in This week before the first cards exist. */
-export default function FirstRun({ checks, lastRun }: { checks: SetupCheck[]; lastRun: RunLog | null }) {
+export default function FirstRun({
+  checks,
+  lastRun,
+  mode,
+}: {
+  checks: SetupCheck[];
+  lastRun: RunLog | null;
+  mode: "api" | "import" | "none";
+}) {
   const [keyResult, setKeyResult] = useState<{ ok: boolean; text: string } | null>(null);
   const ready = checks.every((c) => !c.required || c.ok);
 
@@ -34,17 +42,25 @@ export default function FirstRun({ checks, lastRun }: { checks: SetupCheck[]; la
               <td className={c.ok ? "ok" : c.required ? "bad" : "muted"}>{c.ok ? "Set" : c.required ? "Missing" : "Not set"}</td>
             </tr>
           ))}
+          {mode === "api" && (
           <tr>
-            <td>Claude key works</td>
-            <td>
-              <span className="row">
-                <button className="btn btn-small" onClick={testKey}>Test key</button>
-                {keyResult && <span className={keyResult.ok ? "ok" : "bad"}>{keyResult.text}</span>}
-              </span>
-            </td>
-          </tr>
+              <td>Claude key works</td>
+              <td>
+                <span className="row">
+                  <button className="btn btn-small" onClick={testKey}>Test key</button>
+                  {keyResult && <span className={keyResult.ok ? "ok" : "bad"}>{keyResult.text}</span>}
+                </span>
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
+      {mode === "import" && (
+        <p className="muted" style={{ margin: 0 }}>
+          Your cards are written by a scheduled Claude task on your own plan. Run now collects this week&apos;s articles; the
+          cards appear once the task has run.
+        </p>
+      )}
       {ready ? (
         <RunNow initial={lastRun} label="Run now" />
       ) : (

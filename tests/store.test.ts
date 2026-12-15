@@ -86,3 +86,78 @@ describe("settings validation", () => {
     expect(SettingsPatch.safeParse({ appearance: { ...STYLE_PRESETS.editorial.defaults, accent: "red" } }).success).toBe(false);
   });
 });
+
+describe("import mode (cards written by a scheduled Claude task)", () => {
+  const card = {
+    keep: true,
+    discipline: "Paid media" as const,
+    contentType: "product update" as const,
+    takeaway: "Google adds channel reporting to Performance Max for all advertisers.",
+    whyItMatters: "Teams can finally see whether video spend inside the campaign pays its way.",
+    talkingPoint: "Ask your agency for the channel split before the next budget review.",
+    isRecap: false,
+    actionability: 4,
+  };
+
+  it("accepts only the right import key", async () => {
+    const { verifyImportKey } = await import("@/lib/auth");
+    process.env.IMPORT_KEY = "k".repeat(30);
+    expect(verifyImportKey("k".repeat(30))).toBe(true);
+    expect(verifyImportKey("wrong")).toBe(false);
+    expect(verifyImportKey(null)).toBe(false);
+    process.env.IMPORT_KEY = "short";
+    expect(verifyImportKey("short")).toBe(false);
+    delete process.env.IMPORT_KEY;
+  });
+
+  it("turns imported cards into this week's cards and rejects unknown ids", async () => {
+    const { kv } = await import("@/lib/kv");
+    const { importBrief, importCards } = await import("@/lib/collect/run");
+    const { thisWeek } = await import("@/lib/views");
+    await (await kv("candidates")).set("latest", {
+      weekKey: "2026-W51",
+      runId: "r1",
+      collectedAt: new Date().toISOString(),
+      candidates: [
+        {
+          id: "c1",
+          sourceId: "g",
+          sourceName: "Google Ads and Commerce Blog",
+          sourceType: "Company",
+          official: true,
+          disciplines: ["Paid media"],
+          title: "Channel reporting",
+          url: "https://example.com/pmax",
+          publishedAt: new Date().toISOString(),
+          imageUrl: null,
+          text: "x".repeat(5000),
+        },
+      ],
+    });
+    const brief = await importBrief();
+    expect(brief.articles).toHaveLength(1);
+    expect(brief.articles[0].text.length).toBe(2500);
+
+    const result = await importCards([
+      { ...card, id: "c1" },
+      { ...card, id: "nope" },
+    ]);
+    expect(result.cardsMade).toBe(1);
+    expect(result.rejected[0]).toContain("nope");
+    const week = await thisWeek();
+    expect(week.weekKey).toBe("2026-W51");
+    expect(week.cards[0].takeaway).toContain("Performance Max");
+  });
+
+  it("needs only a password and an import key to be set up", async () => {
+    const { setupComplete, writerMode } = await import("@/lib/env");
+    const saved = { ...process.env };
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.MONTHLY_CLAUDE_BUDGET_USD;
+    process.env.APP_PASSWORD = "longenough";
+    process.env.IMPORT_KEY = "k".repeat(30);
+    expect(writerMode()).toBe("import");
+    expect(setupComplete()).toBe(true);
+    process.env = saved;
+  });
+});

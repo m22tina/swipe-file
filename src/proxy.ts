@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
 
-const PUBLIC_PATHS = ["/login", "/setup", "/api/login"];
+// /api/import checks its own key instead of a session.
+const PUBLIC_PATHS = ["/login", "/setup", "/api/login", "/api/import"];
 
 /** Every page and API route needs a valid session, apart from login and setup. */
 export function proxy(request: NextRequest) {
