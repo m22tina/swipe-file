@@ -12,7 +12,7 @@ export interface KV {
   list(prefix?: string): Promise<string[]>;
 }
 
-const DATA_DIR = process.env.SWIPE_DATA_DIR ?? path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.SWIPE_DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), ".data");
 
 function safeName(key: string): string {
   return encodeURIComponent(key);

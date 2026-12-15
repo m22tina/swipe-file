@@ -285,6 +285,9 @@ async function deliver(run: RunLog, state: RunState, disciplines: string[]) {
     actionability: w.actionability,
   }));
   const ranked = rankCards(inputs, disciplines, COLLECTION.maxCards);
+  run.cardsMade = ranked.length;
+  // A run that made nothing (for example, every Claude call failed) leaves the week as it was.
+  if (!ranked.length) return;
 
   const existingIds = await getWeek(state.weekKey);
   const existing = await getCards(existingIds);
@@ -294,5 +297,4 @@ async function deliver(run: RunLog, state: RunState, disciplines: string[]) {
   for (const card of ranked) await saveCard(card);
   const ids = [...new Set([...keep, ...ranked.map((c) => c.id)])];
   await setWeek(state.weekKey, ids);
-  run.cardsMade = ranked.length;
 }
