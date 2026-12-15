@@ -1,4 +1,4 @@
-import type { Discipline, SourceType } from "@/config/settings";
+import type { Discipline, SourceType } from "../config/settings";
 
 export type ContentType =
   | "product update"

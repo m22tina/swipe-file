@@ -1,4 +1,4 @@
-import { DISCIPLINES, STARTER_SOURCES, type Discipline } from "@/config/settings";
+import { DISCIPLINES, STARTER_SOURCES, type Discipline } from "../config/settings";
 import { kv } from "./kv";
 import type {
   Card,
