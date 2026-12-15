@@ -53,6 +53,17 @@ Open **Settings**:
 - **Sources**: switch sources on or off, add your own, and press **Test** to check a source can be read. The app reads blogs and news pages; it cannot read posts on X or LinkedIn.
 - **Appearance**: pick one of four styles and fine-tune colours, fonts, corners and spacing.
 
+## The free option: let a scheduled Claude task write the cards
+
+If you already pay for a Claude plan, you can skip the Claude API key and its bill.
+
+1. Leave `ANTHROPIC_API_KEY` and `MONTHLY_CLAUDE_BUDGET_USD` empty in Netlify.
+2. Add `IMPORT_KEY`: a long random string of at least 24 characters. Treat it like a password.
+3. Every Wednesday at 06:00 UTC the app still collects the week's articles for free, and the This week page shows "waiting for your Claude task".
+4. A scheduled Claude task, set up once, runs shortly after. It reads the articles from `/api/import`, writes the cards on your plan, and sends them back to the same address with the import key.
+
+The task uses part of your plan's usage each week instead of API credit.
+
 ## Optional: the Friday digest
 
 The digest is an email every Friday at 08:00 UTC with the cards you saved that week and everything still waiting in To analyse.

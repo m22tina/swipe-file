@@ -1,7 +1,7 @@
 import CardBoard from "@/components/CardBoard";
 import FirstRun from "@/components/FirstRun";
 import PageHead from "@/components/PageHead";
-import { setupChecks } from "@/lib/env";
+import { setupChecks, writerMode } from "@/lib/env";
 import { getSettings, listRuns } from "@/lib/store";
 import { thisWeek } from "@/lib/views";
 import { weekLabel } from "@/lib/week";
@@ -17,7 +17,7 @@ export default async function ThisWeekPage() {
         </span>
       </PageHead>
       {cards.length === 0 ? (
-        <FirstRun checks={setupChecks()} lastRun={runs[0] ?? null} />
+        <FirstRun checks={setupChecks()} lastRun={runs[0] ?? null} mode={writerMode()} />
       ) : (
         <CardBoard cards={cards} mode="week" webhooks={settings.webhooks.map(({ id, name }) => ({ id, name }))} />
       )}

@@ -206,5 +206,5 @@ export default function GeneralSettings({ settings, spend, budgetUsd, model, las
 }
 
 function statusLabel(s: RunLog["status"]) {
-  return { running: "Running", done: "Finished", "stopped-budget": "Stopped at the budget", failed: "Failed" }[s];
+  return { running: "Running", done: "Finished", "stopped-budget": "Stopped at the budget", failed: "Failed", "awaiting-cards": "Articles collected, waiting for your Claude task to write the cards" }[s];
 }

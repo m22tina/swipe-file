@@ -81,3 +81,11 @@ export function recordFailedLogin(clientId: string, now = Date.now()) {
 export function clearFailedLogins(clientId: string) {
   attempts.delete(clientId);
 }
+
+/** Guards /api/import, which the owner's scheduled Claude task calls. */
+export function verifyImportKey(key: string | null): boolean {
+  const expected = env().importKey;
+  if (!key || expected.length < 24) return false;
+  const h = (v: string) => createHmac("sha256", "swipe-file:import").update(v).digest("hex");
+  return safeEqual(h(key), h(expected));
+}

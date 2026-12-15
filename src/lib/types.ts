@@ -78,7 +78,7 @@ export type RunLog = {
   id: string;
   weekKey: string;
   trigger: "schedule" | "manual";
-  status: "running" | "done" | "stopped-budget" | "failed";
+  status: "running" | "done" | "stopped-budget" | "failed" | "awaiting-cards";
   startedAt: string;
   finishedAt: string | null;
   sourcesChecked: number;
