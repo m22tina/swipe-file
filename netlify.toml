@@ -1,3 +1,9 @@
 [build]
   command = "npm run build"
   publish = ".next"
+
+# The Deploy to Netlify button asks for these. The text is a label, not a value.
+[template.environment]
+  ANTHROPIC_API_KEY = "Your Claude API key from platform.claude.com (starts with sk-ant-)"
+  APP_PASSWORD = "A password of at least 8 characters that protects your copy"
+  MONTHLY_CLAUDE_BUDGET_USD = "The most Claude may cost per month, in US dollars, for example 10"
