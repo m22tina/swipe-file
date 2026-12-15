@@ -105,11 +105,8 @@ export function kv(storeName: string): Promise<KV> {
           const blobFetch: typeof fetch = async (input, init) => {
             const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
             const t = Date.now();
-            console.log(`[swipe-file] blobs ${init?.method ?? "GET"} ${url.host}${url.pathname.split("/").slice(0, 3).join("/")} start`);
             try {
-              const res = await plainFetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(7000) });
-              console.log(`[swipe-file] blobs ${url.host} -> ${res.status} in ${Date.now() - t}ms`);
-              return res;
+              return await plainFetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(7000) });
             } catch (err) {
               console.error(`[swipe-file] blobs ${url.host} failed after ${Date.now() - t}ms`, err);
               throw err;
