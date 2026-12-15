@@ -102,7 +102,19 @@ export function kv(storeName: string): Promise<KV> {
           // made through that wrapper can stall. Give Blobs the plain fetch.
           const g = globalThis as unknown as { _nextOriginalFetch?: typeof fetch };
           const plainFetch = g._nextOriginalFetch ?? fetch;
-          const blobFetch: typeof fetch = (input, init) => plainFetch(input, { ...init, cache: "no-store" });
+          const blobFetch: typeof fetch = async (input, init) => {
+            const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+            const t = Date.now();
+            console.log(`[swipe-file] blobs ${init?.method ?? "GET"} ${url.host}${url.pathname.split("/").slice(0, 3).join("/")} start`);
+            try {
+              const res = await plainFetch(input, { ...init, cache: "no-store", signal: AbortSignal.timeout(7000) });
+              console.log(`[swipe-file] blobs ${url.host} -> ${res.status} in ${Date.now() - t}ms`);
+              return res;
+            } catch (err) {
+              console.error(`[swipe-file] blobs ${url.host} failed after ${Date.now() - t}ms`, err);
+              throw err;
+            }
+          };
           return new BlobKV(getStore({ name: storeName, consistency: "strong", fetch: blobFetch }), storeName);
         }
         return new FileKV(storeName);
