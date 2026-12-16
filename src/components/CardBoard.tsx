@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight, CircleHelp, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DISCIPLINE_COLOURS } from "@/lib/appearance";
@@ -166,9 +167,9 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
             <span className="progress" aria-hidden>
               <span style={{ width: `${(done / cards.length) * 100}%` }} />
             </span>
-            <strong>
+            <span className="tally">
               {done} of {cards.length} done
-            </strong>
+            </span>
           </span>
         )}
       </div>
@@ -198,20 +199,15 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
                 {card.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img className="media" src={card.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                ) : (
-                  <div className="media-fallback" style={{ background: colour }}>
-                    {card.sourceName}
-                  </div>
-                )}
+                ) : null}
                 <div className="meta">
-                  <span className="tag" style={{ background: colour }}>
+                  <span className="tag" style={{ "--dot": colour } as React.CSSProperties}>
                     {card.discipline}
                   </span>
                   <span>
-                    <strong>{card.sourceName}</strong> · {card.sourceType}
+                    <strong>{card.sourceName}</strong> · {card.sourceType} · {formatDate(card.publishedAt)}
                   </span>
-                  <span className="muted">{formatDate(card.publishedAt)}</span>
-                  {isDone && <span className="muted">· {card.triage.state === "analyse" ? "to analyse" : card.triage.state}</span>}
+                  {isDone && <span>· {card.triage.state === "analyse" ? "to analyse" : card.triage.state}</span>}
                 </div>
                 <h2 className="takeaway">{card.takeaway}</h2>
                 <div>
@@ -222,8 +218,8 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
                   <div className="label">Talking point</div>
                   {card.talkingPoint}
                 </div>
-                <a href={card.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600 }}>
-                  Read the original ↗
+                <a className="source-link" href={card.url} target="_blank" rel="noopener noreferrer">
+                  Read the original <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden />
                 </a>
 
                 {(sharing === card.id || (mode === "saved" && card.triage.state === "saved")) && (
@@ -258,13 +254,13 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
                       title="Save and share (S)"
                       onClick={() => act(card, "saved")}
                     >
-                      👍 Save <span className="kbd">S</span>
+                      <ThumbsUp size={16} strokeWidth={1.5} aria-hidden /> Save <span className="kbd">S</span>
                     </button>
                     <button className="btn btn-hard" title="Explore later (E)" onClick={() => act(card, "analyse")}>
-                      ❓ Later <span className="kbd">E</span>
+                      <CircleHelp size={16} strokeWidth={1.5} aria-hidden /> Later <span className="kbd">E</span>
                     </button>
                     <button className="btn btn-hard" title="Ignore (I)" onClick={() => act(card, "ignored")}>
-                      👎 Ignore <span className="kbd">I</span>
+                      <ThumbsDown size={16} strokeWidth={1.5} aria-hidden /> Ignore <span className="kbd">I</span>
                     </button>
                   </div>
                 )}

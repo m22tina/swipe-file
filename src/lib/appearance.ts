@@ -1,11 +1,11 @@
 import type { Appearance, StyleId } from "./types";
 
 export const BACKGROUNDS = {
-  Blush: { css: "linear-gradient(135deg, #fde2e4 0%, #f3e1f7 50%, #e4d9ff 100%)", dark: false },
-  Mist: { css: "linear-gradient(180deg, #f6f7fb 0%, #eef1f7 100%)", dark: false },
+  Blush: { css: "#f7f2ef", dark: false },
+  Mist: { css: "#f3f4f8", dark: false },
   Aurora: { css: "linear-gradient(135deg, #c4b5fd 0%, #f9a8d4 50%, #93c5fd 100%)", dark: false },
   Paper: { css: "#f5f0e6", dark: false },
-  Night: { css: "linear-gradient(160deg, #15121f 0%, #221a33 100%)", dark: true },
+  Night: { css: "#17151c", dark: true },
 } as const;
 
 export type BackgroundName = keyof typeof BACKGROUNDS;
@@ -21,7 +21,7 @@ export const FONTS = [
 ] as const;
 
 export const GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap";
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap";
 
 export const ACCENTS = ["#ff7aa8", "#7c5cff", "#4f46e5", "#db2777", "#0f9d76", "#f59e0b", "#9f1239", "#141414"];
 
@@ -139,16 +139,16 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   };
 }
 
-/** Pastel tag colours for the ten disciplines. */
+/** Dot colours for the ten disciplines, shown as a small marker beside the name. */
 export const DISCIPLINE_COLOURS: Record<string, string> = {
-  AI: "#c7d2fe",
-  Marketing: "#fbcfe8",
-  "Paid media": "#fde68a",
-  "Social and creators": "#fecaca",
-  "Search and AI search": "#bae6fd",
-  "CRM and email": "#bbf7d0",
-  "Customer experience": "#fed7aa",
-  Branding: "#e9d5ff",
-  Design: "#a7f3d0",
-  UX: "#ddd6fe",
+  AI: "#818cf8",
+  Marketing: "#f472b6",
+  "Paid media": "#f59e0b",
+  "Social and creators": "#f87171",
+  "Search and AI search": "#38bdf8",
+  "CRM and email": "#4ade80",
+  "Customer experience": "#fb923c",
+  Branding: "#c084fc",
+  Design: "#2dd4bf",
+  UX: "#a78bfa",
 };

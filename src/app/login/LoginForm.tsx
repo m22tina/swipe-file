@@ -27,7 +27,7 @@ export default function LoginForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={submit} className="stack">
-      <label className="stack" style={{ gap: 6 }}>
+      <label className="stack" style={{ gap: 8 }}>
         <span className="label">Password</span>
         <input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
