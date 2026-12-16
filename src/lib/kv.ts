@@ -93,8 +93,21 @@ class BlobKV implements KV {
   }
 }
 
+/**
+ * True on Netlify. NETLIFY is only set inside Next.js on Netlify, so the
+ * collector's own functions are recognised by the Blobs context Netlify gives
+ * them or by the Lambda they run in. Without this they wrote to a read-only
+ * disk and every collection stalled with nothing saved.
+ */
 function onNetlify(): boolean {
-  return Boolean(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY_LOCAL);
+  const g = globalThis as unknown as { netlifyBlobsContext?: unknown };
+  return Boolean(
+    process.env.NETLIFY ||
+      process.env.NETLIFY_BLOBS_CONTEXT ||
+      g.netlifyBlobsContext ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.NETLIFY_LOCAL,
+  );
 }
 
 const cache = new Map<string, Promise<KV>>();
