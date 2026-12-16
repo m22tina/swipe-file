@@ -140,8 +140,8 @@ export default function AppearanceSettings({ saved }: { saved: Appearance }) {
 
       <section className="panel section">
         <h2>Preview</h2>
-        <div className="panel grid" style={{ maxWidth: 380, boxShadow: "var(--outer-shadow)" }}>
-          <article className="cell">
+        <div style={{ maxWidth: 380 }}>
+          <article className="panel cell">
             <div className="meta">
               <span className="tag" style={{ "--dot": "#818cf8" } as React.CSSProperties}>AI</span>
               <span>Example source · Company</span>

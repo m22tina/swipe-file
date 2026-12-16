@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CircleHelp, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, CircleHelp, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DISCIPLINE_COLOURS } from "@/lib/appearance";
@@ -97,13 +97,32 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
     [cards, persist, showToast],
   );
 
+  // This week shows one story at a time, like leafing through a swipe file.
+  const deck = mode === "week";
+
+  /** The next story still waiting for a decision, after the one at `from`; visible.length when none is left. */
+  const nextOpen = useCallback(
+    (from: number) => {
+      for (let step = 1; step <= visible.length; step++) {
+        const j = (from + step) % visible.length;
+        if (j !== from && visible[j].triage.state === "new") return j;
+      }
+      return visible.length;
+    },
+    [visible],
+  );
+
   const act = useCallback(
     (card: CardWithTriage, state: TriageState) => {
       void setState(card.id, state);
+      if (deck) {
+        if (state !== "new") setActive(nextOpen(visible.indexOf(card)));
+        return;
+      }
       if (state === "saved") setSharing(card.id);
       else if (sharing === card.id) setSharing(null);
     },
-    [setState, sharing],
+    [setState, sharing, deck, nextOpen, visible],
   );
 
   // Keyboard: S save, E explore later, I ignore, arrows move between cards.
@@ -115,7 +134,7 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
       const key = e.key.toLowerCase();
       if (["arrowright", "arrowdown", "j"].includes(key)) {
         e.preventDefault();
-        setActive((a) => Math.min(visible.length - 1, a + 1));
+        setActive((a) => Math.min(deck ? visible.length : visible.length - 1, a + 1));
       } else if (["arrowleft", "arrowup", "k"].includes(key)) {
         e.preventDefault();
         setActive((a) => Math.max(0, a - 1));
@@ -127,11 +146,19 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, active, act, mode]);
+  }, [visible, active, act, mode, deck]);
 
   useEffect(() => {
+    if (deck) return;
     cellRefs.current[active]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [active]);
+  }, [active, deck]);
+
+  // A new filter or search starts the pile again from its first story.
+  const [prevVisibleKey, setPrevVisibleKey] = useState(`${query}|${discipline}`);
+  if (`${query}|${discipline}` !== prevVisibleKey) {
+    setPrevVisibleKey(`${query}|${discipline}`);
+    setActive(0);
+  }
 
   async function copy(card: CardWithTriage) {
     await navigator.clipboard.writeText(cardMarkdown(card));
@@ -150,39 +177,9 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
 
   const done = cards.filter((c) => c.triage.state !== "new").length;
 
-  return (
-    <>
-      <div className="toolbar">
-        <input type="search" placeholder="Search cards" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search cards" />
-        <button className="chip" aria-pressed={discipline === null} onClick={() => setDiscipline(null)}>
-          All
-        </button>
-        {disciplinesPresent.map((d) => (
-          <button key={d} className="chip" aria-pressed={discipline === d} onClick={() => setDiscipline(discipline === d ? null : d)}>
-            {d}
-          </button>
-        ))}
-        {mode === "week" && cards.length > 0 && (
-          <span className="row" style={{ marginLeft: "auto", gap: 8 }}>
-            <span className="progress" aria-hidden>
-              <span style={{ width: `${(done / cards.length) * 100}%` }} />
-            </span>
-            <span className="tally">
-              {done} of {cards.length} done
-            </span>
-          </span>
-        )}
-      </div>
-
-      {visible.length === 0 ? (
-        <div className="panel empty">
-          <p className="muted" style={{ margin: 0 }}>
-            {query || discipline ? "No cards match that filter." : "Nothing here yet."}
-          </p>
-        </div>
-      ) : (
-        <section className="panel grid" aria-label="Cards">
-          {visible.map((card, i) => {
+  // The click handlers below only run on click; the refs rule cannot see that inside a render helper.
+  /* eslint-disable react-hooks/refs */
+  const renderCard = (card: CardWithTriage, i: number) => {
             const colour = DISCIPLINE_COLOURS[card.discipline] ?? "#e5e7eb";
             const isDone = mode === "week" && card.triage.state !== "new";
             return (
@@ -191,7 +188,7 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
                 ref={(el) => {
                   cellRefs.current[i] = el;
                 }}
-                className={`cell${i === active ? " active" : ""}${isDone && sharing !== card.id ? " done" : ""}`}
+                className={`${deck ? "panel story" : "panel cell"}${!deck && i === active ? " active" : ""}${!deck && isDone && sharing !== card.id ? " done" : ""}`}
                 tabIndex={0}
                 onFocus={() => setActive(i)}
                 onClick={() => setActive(i)}
@@ -266,7 +263,79 @@ export default function CardBoard({ cards: initial, mode, webhooks }: Props) {
                 )}
               </article>
             );
-          })}
+  };
+  /* eslint-enable react-hooks/refs */
+
+  return (
+    <>
+      <div className="toolbar">
+        <input type="search" placeholder="Search cards" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search cards" />
+        <button className="chip" aria-pressed={discipline === null} onClick={() => setDiscipline(null)}>
+          All
+        </button>
+        {disciplinesPresent.map((d) => (
+          <button key={d} className="chip" aria-pressed={discipline === d} onClick={() => setDiscipline(discipline === d ? null : d)}>
+            {d}
+          </button>
+        ))}
+        {mode === "week" && cards.length > 0 && (
+          <span className="row" style={{ marginLeft: "auto", gap: 8 }}>
+            <span className="progress" aria-hidden>
+              <span style={{ width: `${(done / cards.length) * 100}%` }} />
+            </span>
+            <span className="tally">
+              {done} of {cards.length} done
+            </span>
+          </span>
+        )}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="panel empty">
+          <p className="muted" style={{ margin: 0 }}>
+            {query || discipline ? "No cards match that filter." : "Nothing here yet."}
+          </p>
+        </div>
+      ) : deck ? (
+        <section className="deck" aria-label="This week's stories">
+          <div className="deck-nav">
+            <button className="btn" onClick={() => setActive((a) => Math.max(0, a - 1))} disabled={active === 0} aria-label="Previous story">
+              <ChevronLeft size={16} strokeWidth={1.5} aria-hidden /> Previous
+            </button>
+            <span className="tally">
+              {active < visible.length ? `Story ${active + 1} of ${visible.length}` : `${visible.length} of ${visible.length} read`}
+            </span>
+            <button
+              className="btn"
+              onClick={() => setActive((a) => Math.min(visible.length, a + 1))}
+              disabled={active >= visible.length}
+              aria-label="Next story"
+            >
+              Next <ChevronRight size={16} strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+          <div className="pile" data-left={Math.min(2, visible.length - active - 1)}>
+            {active < visible.length ? (
+              renderCard(visible[active], active)
+            ) : (
+              <div className="panel story story-end" key="end">
+                <h2 className="takeaway">That is this week done</h2>
+                <p className="muted" style={{ margin: 0 }}>
+                  {cards.filter((c) => c.triage.state === "saved").length} saved,{" "}
+                  {cards.filter((c) => c.triage.state === "analyse").length} to analyse and{" "}
+                  {cards.filter((c) => c.triage.state === "ignored").length} ignored
+                </p>
+                <div className="row">
+                  <a className="btn btn-hard btn-primary" href="/saved">Share what you saved</a>
+                  <button className="btn" onClick={() => setActive(0)}>Go through again</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="grid" aria-label="Cards">
+          {visible.map((card, i) => renderCard(card, i))}
         </section>
       )}
 
