@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { newRun, runCollection, triggerBackground } from "@/lib/collect/run";
 import { setupComplete } from "@/lib/env";
+import { onNetlify } from "@/lib/kv";
 import { listRuns, saveRun } from "@/lib/store";
 
 /** Starts a collection now, for testing and for the first run after setup. */
@@ -12,7 +13,9 @@ export async function POST(req: Request) {
   }
   const run = newRun("manual");
   await saveRun(run);
-  if (process.env.NETLIFY) {
+  // NETLIFY is a build-time variable and is not always set when the site runs,
+  // so use the same check as the storage layer.
+  if (onNetlify() && !process.env.SWIPE_FORCE_FILE_STORE) {
     try {
       await triggerBackground(process.env.URL ?? new URL(req.url).origin, run.id);
     } catch (err) {

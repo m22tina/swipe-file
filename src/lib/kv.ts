@@ -99,7 +99,7 @@ class BlobKV implements KV {
  * them or by the Lambda they run in. Without this they wrote to a read-only
  * disk and every collection stalled with nothing saved.
  */
-function onNetlify(): boolean {
+export function onNetlify(): boolean {
   const g = globalThis as unknown as { netlifyBlobsContext?: unknown };
   return Boolean(
     process.env.NETLIFY ||
