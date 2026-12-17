@@ -33,7 +33,7 @@ export default function RunNow({ initial, label = "Run now" }: { initial: RunLog
   }
 
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="stack" style={{ gap: 8 }}>
       <div className="row">
         <button className="btn btn-hard btn-primary" onClick={start} disabled={running}>
           {running ? "Collecting…" : label}
